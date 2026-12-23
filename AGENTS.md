@@ -17,7 +17,7 @@ None yet.
 ## Scoring run
 
 - `{language}`: PHP
-- `{kind}`: a library without runtime dependencies: a logger that writes to stdout and sends logs and spans over OTLP
+- `{kind}`: a library without runtime dependencies other than PHP's cURL extension for OTLP: a logger that writes to stdout and sends logs and spans over OTLP
 - `{domain}`: structured logging and trace correlation in PHP applications
 - `{domain docs}`: the README
 - `{3am question}`: a service's logs stop reaching stdout or the collector, or logging blocks or crashes the service

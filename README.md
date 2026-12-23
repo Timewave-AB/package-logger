@@ -8,8 +8,8 @@ Custom logger package for PHP applications with opinionated log levels.
    - Signal: questions about using the package that this README doesn't answer fall.
    - Counter-signal: the README grows faster than the public API.
    - Why: a README that answers everything by growing without limit stops being read.
-2. **Maintain:** Logging never takes a program down: a collector that is slow, down or refusing data doesn't crash it or hold up a log call, and every line still reaches stdout. Only the shutdown waits for the collector, as [OTLP sending is fire-and-forget](#otlp-sending-is-fire-and-forget) says.
-3. **Maintain:** The package runs on PHP 7.4 and on every later version, without runtime dependencies.
+2. **Maintain:** Logging never takes a program down: a collector that is slow, down or refusing data doesn't crash it or hold up a log call, and every line still reaches stdout. Only the shutdown and an explicit `flush()` or `flushAll()` wait for the collector, as [OTLP sending is fire-and-forget](#otlp-sending-is-fire-and-forget) says.
+3. **Maintain:** The package runs on PHP 7.4 and on every later version, without runtime dependencies other than PHP's cURL extension, which only OTLP sending needs.
 4. **Maintain:** A change that breaks a caller ships only in a new major version, or in a new minor one before 1.0.0.
 
 ## Audience
@@ -140,6 +140,8 @@ $headers = $span !== null
 
 `OtlpSender` takes a DSN string in its constructor — e.g. `new OtlpSender('http://localhost:4318')`. The target must be an OTLP/HTTP endpoint. Payloads are sent JSON-encoded (`Content-Type: application/json`); most collectors (e.g. otelcol's HTTP receiver) accept this on `:4318` alongside the protobuf encoding.
 
+Sending needs PHP's cURL extension (`ext-curl`). Composer doesn't check for it, and without it the flush throws an `Error`. A logger without an `OtlpSender` doesn't need it.
+
 **The library expects a low-latency OTLP collector — typically `otelcol` running on the same VM/pod as the application.** That local collector handles batching, retries, and outbound wire traffic. This assumption shapes the design choices below.
 
 If OTLP is enabled, sender wiring is mandatory: construct one in your composition root and pass it into every `Logger` (and any directly-constructed `Span`) that needs OTLP. There is no library-level singleton or implicit lookup — sharing is the caller's responsibility, which keeps lifetimes explicit. One sender keeps one cURL handle, queue, and shutdown-hook entry, so reusing a single instance across the request keeps host resolution + TLS state warm and bounds resource use in long-running workers.
@@ -153,7 +155,7 @@ Every call to `OtlpSender::http()` (and every `Span::end()` / log line emitted v
 
 Practical consequences:
 
-- **No call ever blocks the request path on OTLP I/O.** Even if the collector is slow or hung, `http()` returns immediately. The actual cURL POST happens during the flush at shutdown.
+- **No log or span call blocks the request path on OTLP I/O.** Even if the collector is slow or hung, `http()` returns immediately. The actual cURL POSTs happen during the flush, at shutdown or when you call `flush()` or `flushAll()`. The flush waits for the collector, up to 2 seconds per queued item.
 - **PHP-FPM**: call `OtlpSender::flushAll()` *before* `fastcgi_finish_request()` if you want OTLP delivered before the response goes out; otherwise the response ships first and the flush runs during worker idle time. `fastcgi_finish_request()` exists only in the FPM SAPI.
 - **Queue cap**: the queue holds `OtlpSender::MAX_QUEUE_SIZE` (10 000) items per sender, counting log records and spans together. It fills whenever more than that is enqueued between drains, and the only automatic drain is at shutdown — a dead collector is one way to get there, a long single-process run that enqueues more than the cap is another. Past it, new entries are dropped and one `OTLP ERROR: queue full…` line is written to stdout until the queue drains.
 - **Hard process kill (SIGKILL, OOM-killer)**: the shutdown hook does not run, so in-flight items are lost. With a local collector this gap is small; if it matters to you, call `OtlpSender::flushAll()` at critical points.
@@ -213,7 +215,7 @@ The package is published on [Packagist](https://packagist.org/packages/timewave/
 
 To cut a release:
 
-1. In [`CHANGELOG.md`](CHANGELOG.md), rename `Unreleased` to the new version and add an empty `Unreleased` above it.
+1. In [`CHANGELOG.md`](CHANGELOG.md), check that `Unreleased` describes every change since the last release and add what is missing. Then rename it to the new version and add an empty `Unreleased` above it.
 2. Create a [GitHub release](https://github.com/Timewave-AB/package-logger/releases/new) with a semver tag `vX.Y.Z` (e.g. `v0.6.0`). On `0.x`, bump the minor for breaking changes and the patch otherwise.
 
 A GitHub webhook notifies Packagist on every push, so the new version appears within a minute or two — no manual step.
