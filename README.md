@@ -8,7 +8,7 @@ Custom logger package for PHP applications with opinionated log levels.
    - Signal: questions about using the package that this README doesn't answer fall.
    - Counter-signal: the README grows faster than the public API.
    - Why: a README that answers everything by growing without limit stops being read.
-2. **Maintain:** Logging never takes a program down: a collector that is slow, down or refusing data doesn't crash or block it, and every line still reaches stdout.
+2. **Maintain:** Logging never takes a program down: a collector that is slow, down or refusing data doesn't crash it or hold up a log call, and every line still reaches stdout. Only the shutdown waits for the collector, as [OTLP sending is fire-and-forget](#otlp-sending-is-fire-and-forget) says.
 3. **Maintain:** The package runs on PHP 7.4 and on every later version, without runtime dependencies.
 4. **Maintain:** A change that breaks a caller ships only in a new major version, or in a new minor one before 1.0.0.
 
