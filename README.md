@@ -2,6 +2,20 @@
 
 Custom logger package for PHP applications with opinionated log levels.
 
+## Goals
+
+1. **Achieve:** A developer adopts the package, or upgrades it, by reading this README alone.
+   - Signal: questions about using the package that this README doesn't answer fall.
+   - Counter-signal: the README grows faster than the public API.
+   - Why: a README that answers everything by growing without limit stops being read.
+2. **Maintain:** Logging never takes a program down: a collector that is slow, down or refusing data doesn't crash or block it, and every line still reaches stdout.
+3. **Maintain:** The package runs on PHP 7.4 and on every later version, without runtime dependencies.
+4. **Maintain:** A change that breaks a caller ships only in a new major version, or in a new minor one before 1.0.0.
+
+## Audience
+
+Developers of PHP applications that log to stdout, to an OTLP collector, or both. They rely on the API and behaviour this README describes, and on semver.
+
 ## Usage
 
 There will always be output to `stdout`. If Open Telemetry is configured, it will be pushed there to.
@@ -199,7 +213,7 @@ The package is published on [Packagist](https://packagist.org/packages/timewave/
 
 To cut a release:
 
-1. Add a changelog entry below for the new version.
+1. In [`CHANGELOG.md`](CHANGELOG.md), rename `Unreleased` to the new version and add an empty `Unreleased` above it.
 2. Create a [GitHub release](https://github.com/Timewave-AB/package-logger/releases/new) with a semver tag `vX.Y.Z` (e.g. `v0.6.0`). On `0.x`, bump the minor for breaking changes and the patch otherwise.
 
 A GitHub webhook notifies Packagist on every push, so the new version appears within a minute or two — no manual step.
@@ -208,53 +222,4 @@ The webhook is already configured; this is only documented in case it needs re-c
 
 ## Changelog
 
-### 0.7.1
-
-- `Span::toTraceparent()` builds the outgoing W3C `traceparent` header (`00-{traceId}-{spanId}-01`) from the current span, so consumers propagating trace-context no longer format it themselves.
-
-### 0.7.0
-
-- Standing context on `Logger`: a last constructor argument plus `addContext()`, `removeContext()` and `getContext()`, merged into every stdout line and OTLP log record.
-- Nesting a logger and opening a span are now one act: `createChildSpan()` and `withChildSpan()` open a child span and carry a copy of the parent's standing context. Log context and span attributes are separate arguments.
-- `createSpanLogger()` → `createChildSpan()` and `createSpanLoggerFromTraceparent()` → `createRootSpanFromTraceparent()`. The old names still work, delegate, and warn once per process with `E_USER_DEPRECATED`.
-- A span that is never ended is now sent instead of dropped: the shutdown hook closes open spans before draining, and `Span::__destruct` closes one that dies mid-request. An explicit `OtlpSender::flushAll()` still only drains, so it never truncates a live span.
-- **Breaking:** `LoggerInterface` declares the new methods, so anything implementing it directly must add them.
-
-### 0.6.1
-- Fixed non-stringeable value error.
-
-### 0.6.0
-
-- Declare `createSpanLoggerFromTraceparent()` on `LoggerInterface` so consumers type-hinted against the interface can call it.
-
-### 0.5.0
-
-- Link spans to an incoming W3C `traceparent` header via `Logger::createSpanLoggerFromTraceparent()` so PHP spans join the reverse-proxy's trace instead of a detached one.
-- `Span` accepts an optional `traceId`; nested `createSpanLogger` spans now inherit their parent's trace-id.
-
-### 0.4.0
-
-- Correct OTLP span timestamps to sub-second precision and add a per-call OTLP stopwatch (warns over a 200 ms threshold).
-- OTLP sending is always fire-and-forget — the queue drains at shutdown or via `OtlpSender::flushAll()`.
-- **Breaking:** dropped the OTLP singleton; an `OtlpSender` must be constructed and injected explicitly.
-- **Breaking:** renamed `CustomLogger` to `Logger` and extracted `OtlpLogRecord`.
-
-### 0.3.0
-
-- PHP 7.4 compatibility (`^7.4 || ^8.0`) and a Docker-based test workflow.
-
-### 0.2.2
-
-- Fixed span-logger config propagation (log level/format were passed by the wrong enum member).
-
-### 0.2.1
-
-- Fixed missing `otlpHttpHost` on `Span`.
-
-### 0.2.0
-
-- Added OpenTelemetry (OTLP) logging.
-
-### 0.1.0
-
-- Initial release: stdout logger with opinionated log levels and `text`/`json` formats.
+See [`CHANGELOG.md`](CHANGELOG.md).
