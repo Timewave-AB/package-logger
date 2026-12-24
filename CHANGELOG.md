@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Development tooling only: local tests run on newer Composer, PHP 8.3 and PHP 8.5 images. The package's code and requirements are unchanged.
+- Development tooling only: newer Composer, PHP 8.3 and PHP 8.5 images for local development. The package's code and requirements are unchanged.
 
 ## 0.7.1
 

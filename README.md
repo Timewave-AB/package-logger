@@ -205,7 +205,7 @@ docker compose run --rm php php -r 'echo PHP_VERSION;'
 
 All image tags are pinned to exact patch versions in `docker-compose.yml`; bump them deliberately rather than relying on rolling tags.
 
-`composer.json` also pins `config.platform.php = "7.4"` so dependency resolution always targets the lowest supported PHP. Without that pin, running `composer install` under PHP 8 (as the `composer` image does) would pull dev deps that drop PHP 7.4 support — e.g. `doctrine/instantiator` ≥ 2.x uses PHP 8.3 typed-constant syntax and silently breaks the PHPUnit run on 7.4.
+`composer.json` also pins `config.platform.php = "7.4"` so dependency resolution always targets the lowest supported PHP. Without that pin, running `composer install` under PHP 8 (as the `composer` image does) would pull dev deps that drop PHP 7.4 support — e.g. `doctrine/instantiator` 2.x requires PHP 8.1 or later and would break the PHPUnit run on 7.4.
 
 Register an autoloader, or explicitly require the PHP files in `src/`, to consume the library from another project.
 
