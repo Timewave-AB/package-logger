@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Development tooling only: Renovate keeps each PHP image on its minor version and PHPUnit below 10, so the package stays tested on PHP 7.4. The package's code and requirements are unchanged.
+
 ## 0.7.1
 
 - `Span::toTraceparent()` builds the outgoing W3C `traceparent` header (`00-{traceId}-{spanId}-01`) from the current span, so consumers propagating trace-context no longer format it themselves.
