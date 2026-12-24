@@ -12,16 +12,16 @@
     },
     {
       "description": "Each PHP image stays on its minor version, so the package is still tested on PHP 7.4",
+      "enabled": false,
       "matchDatasources": ["docker"],
       "matchPackageNames": ["php"],
-      "matchUpdateTypes": ["major", "minor"],
-      "enabled": false
+      "matchUpdateTypes": ["major", "minor"]
     },
     {
       "description": "PHPUnit 10 and later don't run on PHP 7.4",
+      "allowedVersions": "<10",
       "matchDatasources": ["packagist"],
-      "matchPackageNames": ["phpunit/phpunit"],
-      "allowedVersions": "<10"
+      "matchPackageNames": ["phpunit/phpunit"]
     }
   ]
 }
