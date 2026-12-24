@@ -87,7 +87,7 @@ $userId = $request->withChildSpan('login', ['username' => 'siv'], function (Logg
 
 Keep child spans to one per request, job, or comparable unit of work. Every ended span is its own OTLP POST and shares a queue holding 10 000 entries per sender, so opening one per row of a large import discards the telemetry that would have explained the import.
 
-With an `OtlpSender` wired, a span that is never ended is still sent: the shutdown hook closes any span left open before draining, and a span dropped mid-request is closed by its destructor. One exception: a span still open at script end is lost if neither the script nor its shutdown functions queued a log record or span. A span closed by the hook or the destructor reports a duration running to the moment it was closed rather than to the end of the work. Only the destructor writes a stderr line naming it. Prefer `withChildSpan()`, or call `endSpan()` yourself, wherever the lifetime is yours to control.
+With an `OtlpSender` wired, a span that is never ended is still sent: the shutdown hook closes any span left open before draining, and a span dropped mid-request is closed by its destructor. But a span still open at script end is lost if neither the script nor its shutdown functions queued a log record or span. A span closed by the hook or the destructor reports a duration running to the moment it was closed rather than to the end of the work. Only the destructor writes a stderr line naming it. Prefer `withChildSpan()`, or call `endSpan()` yourself, wherever the lifetime is yours to control.
 
 An explicit `OtlpSender::flushAll()` only drains queues and leaves running spans alone, so it is safe to call mid-request.
 
