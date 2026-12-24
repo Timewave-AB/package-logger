@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The README now says that only a span closed by its destructor writes a stderr line, not one closed by the shutdown hook, and that a span still open when a script ends is lost if nothing was queued before that.
+
 ## 0.7.1
 
 - `Span::toTraceparent()` builds the outgoing W3C `traceparent` header (`00-{traceId}-{spanId}-01`) from the current span, so consumers propagating trace-context no longer format it themselves.
