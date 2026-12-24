@@ -11,7 +11,7 @@
       "separateMinorPatch": true
     },
     {
-      "description": "Each PHP image stays on its minor version, so the package is still tested on PHP 7.4",
+      "description": "Each PHP image stays on its minor version, so no update drops a PHP version from the tests",
       "enabled": false,
       "matchDatasources": ["docker"],
       "matchPackageNames": ["php"],
