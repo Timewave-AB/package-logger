@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The README now says that only a span closed by its destructor writes a stderr line, not one closed by the shutdown hook, and that a span still open when a script ends is lost if nothing was queued before that.
+- The README now says that only a span closed by its destructor writes a stderr line, and that a span still open at script end is lost if neither the script nor its shutdown functions queued a log record or span.
 
 ## 0.7.1
 
