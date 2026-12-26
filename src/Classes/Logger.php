@@ -296,7 +296,7 @@ class Logger implements LoggerInterface
     private function toText(array $line): string
     {
         if (array_key_exists('context', $line)) {
-            $line['context'] = http_build_query($line['context'], '', ' ');
+            $line['context'] = http_build_query(self::objectsToArrays($line['context']), '', ' ');
         }
 
         if (array_key_exists('exception', $line)) {
@@ -304,6 +304,43 @@ class Logger implements LoggerInterface
         }
 
         return implode($this->logFormatTextDelimiter, $line);
+    }
+
+    /**
+     * PHP 8.6 deprecates objects in http_build_query(), so it gets arrays of their public properties.
+     * The arrays are built anew: writing into one that holds references would change the caller's data.
+     *
+     * @param array<string, true> $enclosing the objects and references being walked; one met again is left out
+     */
+    private static function objectsToArrays(array $values, array $enclosing = []): array
+    {
+        $result = [];
+        foreach ($values as $key => $value) {
+            // http_build_query() encodes an enum itself, differently from version to version.
+            if (!is_array($value) && (!is_object($value) || $value instanceof \UnitEnum)) {
+                $result[$key] = $value;
+                continue;
+            }
+
+            if (is_object($value)) {
+                $id = 'o' . spl_object_id($value);
+                // Not get_object_vars(), which calls property hooks. Non-public names start with "\0".
+                $value = array_filter(get_mangled_object_vars($value), static function ($name): bool {
+                    return strpos((string) $name, "\0") !== 0;
+                }, ARRAY_FILTER_USE_KEY);
+            } else {
+                $reference = \ReflectionReference::fromArrayElement($values, $key);
+                $id = $reference === null ? null : 'r' . $reference->getId();
+            }
+
+            if ($id === null) {
+                $result[$key] = self::objectsToArrays($value, $enclosing);
+            } elseif (!isset($enclosing[$id])) {
+                $result[$key] = self::objectsToArrays($value, $enclosing + [$id => true]);
+            }
+        }
+
+        return $result;
     }
 
     public function verbose(string $message, ?array $context = null, ?\Throwable $exception = null): void
