@@ -323,7 +323,7 @@ class Logger implements LoggerInterface
 
             if (is_object($value)) {
                 if (PHP_VERSION_ID >= 80400) {
-                    // http_build_query() initialized a lazy object; a proxy's properties are on the returned instance.
+                    // get_mangled_object_vars() doesn't initialize lazy objects; a proxy returns its real instance.
                     $value = (new \ReflectionClass($value))->initializeLazyObject($value);
                 }
                 $id = 'o' . spl_object_id($value);

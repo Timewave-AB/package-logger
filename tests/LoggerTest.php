@@ -109,7 +109,7 @@ class LoggerTest extends LoggerSubprocessTestCase
             \$log->info('msg', ['c' => Colour::Red]);
         ");
 
-        $this->assertSame(PHP_VERSION_ID < 80500 ? 'c%5Bname%5D=Red c%5Bvalue%5D=red' : 'c=red', $context);
+        $this->assertSame(PHP_VERSION_ID < 80400 ? 'c%5Bname%5D=Red c%5Bvalue%5D=red' : 'c=red', $context);
     }
 
     /** @requires PHP 8.1 */
