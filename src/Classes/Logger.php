@@ -307,7 +307,7 @@ class Logger implements LoggerInterface
     }
 
     /**
-     * PHP 8.6 deprecates objects in http_build_query(). Builds new arrays, so no reference writes back to the caller.
+     * PHP 8.6 deprecates objects in http_build_query(). Builds new arrays, so the caller's arrays can't change.
      *
      * @param array<string, true> $enclosing the objects and references being walked; one met again is left out
      */
@@ -315,18 +315,26 @@ class Logger implements LoggerInterface
     {
         $result = [];
         foreach ($values as $key => $value) {
-            // http_build_query() encodes an enum itself, differently from version to version.
-            if (!is_array($value) && (!is_object($value) || $value instanceof \UnitEnum)) {
+            // http_build_query() encodes a backed enum itself, differently from version to version.
+            if (!is_array($value) && (!is_object($value) || $value instanceof \BackedEnum)) {
                 $result[$key] = $value;
                 continue;
             }
 
             if (is_object($value)) {
+                if (PHP_VERSION_ID >= 80400) {
+                    // http_build_query() initialized a lazy object; a proxy's properties are on the returned instance.
+                    $value = (new \ReflectionClass($value))->initializeLazyObject($value);
+                }
                 $id = 'o' . spl_object_id($value);
-                // get_mangled_object_vars() calls no property hooks; non-public names start with "\0".
-                $value = array_filter(get_mangled_object_vars($value), static function ($name): bool {
-                    return strpos((string) $name, "\0") !== 0;
-                }, ARRAY_FILTER_USE_KEY);
+                // Mangled vars skip property hooks. Non-public names start with "\0", and a Logger's own are logged.
+                $value = $value instanceof self ? get_object_vars($value) : array_filter(
+                    get_mangled_object_vars($value),
+                    static function ($name): bool {
+                        return strpos((string) $name, "\0") !== 0;
+                    },
+                    ARRAY_FILTER_USE_KEY
+                );
             } else {
                 $reference = \ReflectionReference::fromArrayElement($values, $key);
                 $id = $reference === null ? null : 'r' . $reference->getId();

@@ -58,14 +58,14 @@ class LoggerTest extends LoggerSubprocessTestCase
     public function testTextFormatLogsObjectsAsTheirPublicPropertiesWithoutDeprecations(): void
     {
         $context = $this->textContextColumn("
-            class User { public \$name = 'ann'; public \$gone = null; protected \$b = 2; private \$c = 3; }
-            \$log->info('msg', ['user' => new User(), 'list' => [(object) ['id' => new User()]]]);
+            class User { protected \$b = 2; private \$c = 3; public \$gone = null; public \$name = 'ann'; }
+            \$log->info('msg', ['list' => [(object) ['id' => new User()]], 'user' => new User()]);
         ");
 
-        $this->assertSame('user%5Bname%5D=ann list%5B0%5D%5Bid%5D%5Bname%5D=ann', $context);
+        $this->assertSame('list%5B0%5D%5Bid%5D%5Bname%5D=ann user%5Bname%5D=ann', $context);
     }
 
-    public function testTextFormatLeavesAContextHeldByReferenceUntouched(): void
+    public function testTextFormatLeavesReferencedArrayElementsUntouched(): void
     {
         $output = $this->runLoggerScript("
             \$log = new Timewave\\Logger\\Classes\\Logger('svc');
@@ -83,14 +83,14 @@ class LoggerTest extends LoggerSubprocessTestCase
     {
         $context = $this->textContextColumn("
             \$a = (object) ['x' => 1];
-            \$a->b = (object) ['a' => \$a, 'y' => 2];
+            \$a->b = (object) ['a' => [\$a], 'y' => 2];
             \$log->info('msg', ['a' => \$a]);
         ");
 
         $this->assertSame('a%5Bx%5D=1 a%5Bb%5D%5By%5D=2', $context);
     }
 
-    public function testTextFormatEndsOnAnArrayThatReferencesItself(): void
+    public function testTextFormatStopsWalkingAnArrayThatReferencesItself(): void
     {
         $context = $this->textContextColumn("
             \$a = ['k' => 1];
@@ -112,6 +112,46 @@ class LoggerTest extends LoggerSubprocessTestCase
         $this->assertSame(PHP_VERSION_ID < 80500 ? 'c%5Bname%5D=Red c%5Bvalue%5D=red' : 'c=red', $context);
     }
 
+    /** @requires PHP 8.1 */
+    public function testTextFormatLogsAUnitEnumByItsName(): void
+    {
+        $context = $this->textContextColumn("
+            eval('enum Unit { case A; }');
+            \$log->info('msg', ['e' => Unit::A]);
+        ");
+
+        $this->assertSame('e%5Bname%5D=A', $context);
+    }
+
+    public function testTextFormatLogsALoggersPrivateProperties(): void
+    {
+        $context = $this->textContextColumn("
+            \$inner = new Timewave\\Logger\\Classes\\Logger('inner', 'debug', 'text', ',', null, null, ['k' => 'v']);
+            \$log->info('msg', ['l' => \$inner]);
+        ");
+
+        $this->assertStringContainsString('l%5Bcontext%5D%5Bk%5D=v', $context);
+    }
+
+    /** @requires PHP 8.4 */
+    public function testTextFormatLogsLazyObjectsProperties(): void
+    {
+        $context = $this->textContextColumn("
+            class Row { public \$id = 1; public \$self = null; }
+            \$class = new ReflectionClass('Row');
+            \$ghost = \$class->newLazyGhost(function (\$row) { \$row->id = 2; });
+            \$proxy = \$class->newLazyProxy(function () {
+                \$row = new Row();
+                \$row->id = 3;
+                \$row->self = \$row;
+                return \$row;
+            });
+            \$log->info('msg', ['ghost' => \$ghost, 'proxy' => \$proxy]);
+        ");
+
+        $this->assertSame('ghost%5Bid%5D=2 proxy%5Bid%5D=3', $context);
+    }
+
     /** @requires PHP 8.4 */
     public function testTextFormatLogsAHookedPropertysStoredValue(): void
     {
@@ -123,7 +163,6 @@ class LoggerTest extends LoggerSubprocessTestCase
         $this->assertSame('h%5Bp%5D=stored', $context);
     }
 
-    /** Runs $code with a text-format $log, fails on anything but one line, and returns its context column. */
     private function textContextColumn(string $code): string
     {
         $output = $this->runLoggerScript("
