@@ -4,6 +4,7 @@
 
 - Development tooling only: newer Composer, PHP 8.3 and PHP 8.5 images for local development. The package's code and requirements are unchanged.
 - Development tooling only: Renovate keeps each PHP image on its minor version and PHPUnit below 10, so the package stays tested on PHP 7.4.
+- The README now says that only a span closed by its destructor writes a stderr line, and that a span still open at script end is lost if neither the script nor its shutdown functions queued a log record or span.
 
 ## 0.7.1
 
