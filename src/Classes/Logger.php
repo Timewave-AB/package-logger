@@ -307,8 +307,7 @@ class Logger implements LoggerInterface
     }
 
     /**
-     * PHP 8.6 deprecates objects in http_build_query(), so it gets arrays of their public properties.
-     * The arrays are built anew: writing into one that holds references would change the caller's data.
+     * PHP 8.6 deprecates objects in http_build_query(). Builds new arrays, so no reference writes back to the caller.
      *
      * @param array<string, true> $enclosing the objects and references being walked; one met again is left out
      */
@@ -324,7 +323,7 @@ class Logger implements LoggerInterface
 
             if (is_object($value)) {
                 $id = 'o' . spl_object_id($value);
-                // Not get_object_vars(), which calls property hooks. Non-public names start with "\0".
+                // get_mangled_object_vars() calls no property hooks; non-public names start with "\0".
                 $value = array_filter(get_mangled_object_vars($value), static function ($name): bool {
                     return strpos((string) $name, "\0") !== 0;
                 }, ARRAY_FILTER_USE_KEY);
