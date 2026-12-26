@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Development tooling only: newer Composer, PHP 8.3 and PHP 8.5 images for local development. The package's code and requirements are unchanged.
+- Development tooling only: Renovate keeps each PHP image on its minor version and PHPUnit below 10, so the package stays tested on PHP 7.4.
 
 ## 0.7.1
 

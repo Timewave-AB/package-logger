@@ -2,5 +2,26 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "packageRules": [
+    {
+      "description": "Offer PHP patch releases apart from minor ones, so disabling minor updates below keeps the patches",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["php"],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "Each PHP image stays on its minor version, so no update drops a PHP version from the tests",
+      "enabled": false,
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["php"],
+      "matchUpdateTypes": ["major", "minor"]
+    },
+    {
+      "allowedVersions": "<10",
+      "description": "PHPUnit 10 and later don't run on PHP 7.4",
+      "matchDatasources": ["packagist"],
+      "matchPackageNames": ["phpunit/phpunit"]
+    }
   ]
 }
