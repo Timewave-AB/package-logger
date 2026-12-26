@@ -329,10 +329,16 @@ class Logger implements LoggerInterface
                 $id = 'o' . spl_object_id($value);
                 // Mangled vars skip property hooks. A "\0" prefix marks a non-public one; a Logger reads its own.
                 $readable = $value instanceof self ? ["\0*\0", "\0" . self::class . "\0"] : [];
+                $seen = [];
                 $properties = array_filter(
                     get_mangled_object_vars($value),
-                    static function ($name) use ($readable): bool {
-                        return strpos(str_replace($readable, '', (string) $name), "\0") !== 0;
+                    static function ($name) use ($readable, &$seen): bool {
+                        $name = str_replace($readable, '', (string) $name);
+                        // A parent's properties come first, so a Logger's private one hides a subclass's namesake.
+                        $first = !isset($seen[$name]);
+                        $seen[$name] = true;
+
+                        return $first && strpos($name, "\0") !== 0;
                     },
                     ARRAY_FILTER_USE_KEY
                 );

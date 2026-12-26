@@ -168,14 +168,16 @@ class LoggerTest extends LoggerSubprocessTestCase
     {
         $context = $this->textContextColumn("
             eval('class Sub extends Timewave\\Logger\\Classes\\Logger {
+                public \$context = null;
                 public string \$p = \"stored\" { get => strtoupper(\$this->p); }
                 protected \$q = 1;
                 private \$r = 2;
             }');
-            \$log->info('msg', ['s' => new Sub('inner')]);
+            \$log->info('msg', ['s' => new Sub('inner', 'debug', 'text', ',', null, null, ['k' => 'v'])]);
         ");
 
         $this->assertStringContainsString('s%5Bp%5D=stored s%5Bq%5D=1', $context);
+        $this->assertStringContainsString('s%5Bcontext%5D%5Bk%5D=v', $context);
         $this->assertStringContainsString('s%5BserviceName%5D=inner', $context);
         $this->assertStringContainsString('s%5BlogFormatTextDelimiter%5D=', $context);
         $this->assertStringNotContainsString('s%5Br%5D', $context);
