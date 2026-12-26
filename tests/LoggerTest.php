@@ -163,6 +163,24 @@ class LoggerTest extends LoggerSubprocessTestCase
         $this->assertSame('h%5Bp%5D=stored', $context);
     }
 
+    /** @requires PHP 8.4 */
+    public function testTextFormatLogsALoggerSubclasssHookedPropertysStoredValue(): void
+    {
+        $context = $this->textContextColumn("
+            eval('class Sub extends Timewave\\Logger\\Classes\\Logger {
+                public string \$p = \"stored\" { get => strtoupper(\$this->p); }
+                protected \$q = 1;
+                private \$r = 2;
+            }');
+            \$log->info('msg', ['s' => new Sub('inner')]);
+        ");
+
+        $this->assertStringContainsString('s%5Bp%5D=stored s%5Bq%5D=1', $context);
+        $this->assertStringContainsString('s%5BserviceName%5D=inner', $context);
+        $this->assertStringContainsString('s%5BlogFormatTextDelimiter%5D=', $context);
+        $this->assertStringNotContainsString('s%5Br%5D', $context);
+    }
+
     private function textContextColumn(string $code): string
     {
         $output = $this->runLoggerScript("

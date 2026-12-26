@@ -327,14 +327,17 @@ class Logger implements LoggerInterface
                     $value = (new \ReflectionClass($value))->initializeLazyObject($value);
                 }
                 $id = 'o' . spl_object_id($value);
-                // Mangled vars skip property hooks. Non-public names start with "\0", and a Logger's own are logged.
-                $value = $value instanceof self ? get_object_vars($value) : array_filter(
+                // Mangled vars skip property hooks. A "\0" prefix marks a non-public one; a Logger reads its own.
+                $readable = $value instanceof self ? ["\0*\0", "\0" . self::class . "\0"] : [];
+                $properties = array_filter(
                     get_mangled_object_vars($value),
-                    static function ($name): bool {
-                        return strpos((string) $name, "\0") !== 0;
+                    static function ($name) use ($readable): bool {
+                        return strpos(str_replace($readable, '', (string) $name), "\0") !== 0;
                     },
                     ARRAY_FILTER_USE_KEY
                 );
+                // array_combine() keeps the references among the values, which the cycle check reads.
+                $value = array_combine(str_replace($readable, '', array_keys($properties)), $properties);
             } else {
                 $reference = \ReflectionReference::fromArrayElement($values, $key);
                 $id = $reference === null ? null : 'r' . $reference->getId();
