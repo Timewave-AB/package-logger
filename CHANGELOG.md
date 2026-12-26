@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Development tooling only: newer Composer, PHP 8.3 and PHP 8.5 images for local development. The package's code and requirements are unchanged.
+
 ## 0.7.1
 
 - `Span::toTraceparent()` builds the outgoing W3C `traceparent` header (`00-{traceId}-{spanId}-01`) from the current span, so consumers propagating trace-context no longer format it themselves.
