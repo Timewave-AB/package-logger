@@ -55,6 +55,148 @@ class LoggerTest extends LoggerSubprocessTestCase
         $this->assertSame('a=1 b=two', $parts[3]);
     }
 
+    public function testTextFormatLogsObjectsAsTheirPublicPropertiesWithoutDeprecations(): void
+    {
+        $context = $this->textContextColumn("
+            class User { protected \$b = 2; private \$c = 3; public \$gone = null; public \$name = 'ann'; }
+            \$log->info('msg', ['list' => [(object) ['id' => new User()]], 'user' => new User()]);
+        ");
+
+        $this->assertSame('list%5B0%5D%5Bid%5D%5Bname%5D=ann user%5Bname%5D=ann', $context);
+    }
+
+    public function testTextFormatLeavesReferencedArrayElementsUntouched(): void
+    {
+        $output = $this->runLoggerScript("
+            \$log = new Timewave\\Logger\\Classes\\Logger('svc');
+            \$rows = [new ArrayObject()];
+            foreach (\$rows as &\$row) {
+            }
+            \$log->info('msg', ['rows' => \$rows]);
+            echo get_class(\$rows[0]);
+        ");
+
+        $this->assertStringEndsWith('ArrayObject', $output);
+    }
+
+    public function testTextFormatLeavesOutAnObjectThatEnclosesItself(): void
+    {
+        $context = $this->textContextColumn("
+            \$a = (object) ['x' => 1];
+            \$a->b = (object) ['a' => [\$a], 'y' => 2];
+            \$log->info('msg', ['a' => \$a]);
+        ");
+
+        $this->assertSame('a%5Bx%5D=1 a%5Bb%5D%5By%5D=2', $context);
+    }
+
+    public function testTextFormatStopsWalkingAnArrayThatReferencesItself(): void
+    {
+        $context = $this->textContextColumn("
+            \$a = ['k' => 1];
+            \$a['self'] = &\$a;
+            \$log->info('msg', ['a' => \$a]);
+        ");
+
+        $this->assertStringStartsWith('a%5Bk%5D=1', $context);
+    }
+
+    /** @requires PHP 8.1 */
+    public function testTextFormatLogsABackedEnumAsHttpBuildQueryDoes(): void
+    {
+        $context = $this->textContextColumn("
+            eval('enum Colour: string { case Red = \"red\"; }');
+            \$log->info('msg', ['c' => Colour::Red]);
+        ");
+
+        $this->assertSame(PHP_VERSION_ID < 80400 ? 'c%5Bname%5D=Red c%5Bvalue%5D=red' : 'c=red', $context);
+    }
+
+    /** @requires PHP 8.1 */
+    public function testTextFormatLogsAUnitEnumByItsName(): void
+    {
+        $context = $this->textContextColumn("
+            eval('enum Unit { case A; }');
+            \$log->info('msg', ['e' => Unit::A]);
+        ");
+
+        $this->assertSame('e%5Bname%5D=A', $context);
+    }
+
+    public function testTextFormatLogsALoggersPrivateProperties(): void
+    {
+        $context = $this->textContextColumn("
+            \$inner = new Timewave\\Logger\\Classes\\Logger('inner', 'debug', 'text', ',', null, null, ['k' => 'v']);
+            \$log->info('msg', ['l' => \$inner]);
+        ");
+
+        $this->assertStringContainsString('l%5Bcontext%5D%5Bk%5D=v', $context);
+    }
+
+    /** @requires PHP 8.4 */
+    public function testTextFormatLogsLazyObjectsProperties(): void
+    {
+        $context = $this->textContextColumn("
+            class Row { public \$id = 1; public \$self = null; }
+            \$class = new ReflectionClass('Row');
+            \$ghost = \$class->newLazyGhost(function (\$row) { \$row->id = 2; });
+            \$proxy = \$class->newLazyProxy(function () {
+                \$row = new Row();
+                \$row->id = 3;
+                \$row->self = \$row;
+                return \$row;
+            });
+            \$log->info('msg', ['ghost' => \$ghost, 'proxy' => \$proxy]);
+        ");
+
+        $this->assertSame('ghost%5Bid%5D=2 proxy%5Bid%5D=3', $context);
+    }
+
+    /** @requires PHP 8.4 */
+    public function testTextFormatLogsAHookedPropertysStoredValue(): void
+    {
+        $context = $this->textContextColumn("
+            eval('class Hooked { public string \$p = \"stored\" { get => strtoupper(\$this->p); } }');
+            \$log->info('msg', ['h' => new Hooked()]);
+        ");
+
+        $this->assertSame('h%5Bp%5D=stored', $context);
+    }
+
+    /** @requires PHP 8.4 */
+    public function testTextFormatLogsALoggerSubclasssHookedPropertysStoredValue(): void
+    {
+        $context = $this->textContextColumn("
+            eval('class Sub extends Timewave\\Logger\\Classes\\Logger {
+                public \$context = null;
+                public string \$p = \"stored\" { get => strtoupper(\$this->p); }
+                protected \$q = 1;
+                private \$r = 2;
+            }');
+            \$log->info('msg', ['s' => new Sub('inner', 'debug', 'text', ',', null, null, ['k' => 'v'])]);
+        ");
+
+        $this->assertStringContainsString('s%5Bp%5D=stored s%5Bq%5D=1', $context);
+        $this->assertStringContainsString('s%5Bcontext%5D%5Bk%5D=v', $context);
+        $this->assertStringContainsString('s%5BserviceName%5D=inner', $context);
+        $this->assertStringContainsString('s%5BlogFormatTextDelimiter%5D=', $context);
+        $this->assertStringNotContainsString('s%5Br%5D', $context);
+    }
+
+    private function textContextColumn(string $code): string
+    {
+        $output = $this->runLoggerScript("
+            error_reporting(E_ALL);
+            \$log = new Timewave\\Logger\\Classes\\Logger('svc');
+            {$code}
+        ");
+
+        $lines = $this->nonEmptyLines($output);
+        $this->assertCount(1, $lines, "expected exactly one log line, got: {$output}");
+
+        return explode("\t", $lines[0])[3];
+    }
+
     public function testLogLevelBelowThresholdProducesNoOutput(): void
     {
         $output = $this->runLoggerScript("

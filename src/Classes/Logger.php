@@ -296,7 +296,7 @@ class Logger implements LoggerInterface
     private function toText(array $line): string
     {
         if (array_key_exists('context', $line)) {
-            $line['context'] = http_build_query($line['context'], '', ' ');
+            $line['context'] = http_build_query(self::objectsToArrays($line['context']), '', ' ');
         }
 
         if (array_key_exists('exception', $line)) {
@@ -304,6 +304,59 @@ class Logger implements LoggerInterface
         }
 
         return implode($this->logFormatTextDelimiter, $line);
+    }
+
+    /**
+     * PHP 8.6 deprecates objects in http_build_query(). Builds new arrays, so the caller's arrays can't change.
+     *
+     * @param array<string, true> $enclosing the objects and references being walked; one met again is left out
+     */
+    private static function objectsToArrays(array $values, array $enclosing = []): array
+    {
+        $result = [];
+        foreach ($values as $key => $value) {
+            // http_build_query() encodes a backed enum itself, differently from version to version.
+            if (!is_array($value) && (!is_object($value) || $value instanceof \BackedEnum)) {
+                $result[$key] = $value;
+                continue;
+            }
+
+            if (is_object($value)) {
+                if (PHP_VERSION_ID >= 80400) {
+                    // get_mangled_object_vars() doesn't initialize lazy objects; a proxy returns its real instance.
+                    $value = (new \ReflectionClass($value))->initializeLazyObject($value);
+                }
+                $id = 'o' . spl_object_id($value);
+                // Mangled vars skip property hooks. A "\0" prefix marks a non-public one; a Logger reads its own.
+                $readable = $value instanceof self ? ["\0*\0", "\0" . self::class . "\0"] : [];
+                $seen = [];
+                $properties = array_filter(
+                    get_mangled_object_vars($value),
+                    static function ($name) use ($readable, &$seen): bool {
+                        $name = str_replace($readable, '', (string) $name);
+                        // A parent's properties come first, so a Logger's private one hides a subclass's namesake.
+                        $first = !isset($seen[$name]);
+                        $seen[$name] = true;
+
+                        return $first && strpos($name, "\0") !== 0;
+                    },
+                    ARRAY_FILTER_USE_KEY
+                );
+                // array_combine() keeps the references among the values, which the cycle check reads.
+                $value = array_combine(str_replace($readable, '', array_keys($properties)), $properties);
+            } else {
+                $reference = \ReflectionReference::fromArrayElement($values, $key);
+                $id = $reference === null ? null : 'r' . $reference->getId();
+            }
+
+            if ($id === null) {
+                $result[$key] = self::objectsToArrays($value, $enclosing);
+            } elseif (!isset($enclosing[$id])) {
+                $result[$key] = self::objectsToArrays($value, $enclosing + [$id => true]);
+            }
+        }
+
+        return $result;
     }
 
     public function verbose(string $message, ?array $context = null, ?\Throwable $exception = null): void
