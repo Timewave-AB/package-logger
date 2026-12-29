@@ -38,7 +38,7 @@ abstract class OtlpHttpServerTestCase extends TestCase
 
     private function startServer(): void
     {
-        // Another test process can take the port before this server binds it, so a server that exits gets a new one.
+        // Another test process can take the port before this server binds it, so restart an exited server on a new port.
         for ($attempt = 1; $attempt <= 5; $attempt++) {
             $this->serverPort = $this->findFreePort();
             $log = tmpfile();
