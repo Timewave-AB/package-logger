@@ -21,10 +21,11 @@ trait LoggerSubprocessTrait
         file_put_contents($tmp, $script);
 
         try {
+            // Infection's file:// wrapper breaks descriptors that proc_open opens by path.
             $proc = proc_open(
                 [PHP_BINARY, $tmp],
                 [
-                    0 => ['file', '/dev/null', 'r'],
+                    0 => tmpfile(),
                     1 => ['pipe', 'w'],
                     2 => ['pipe', 'w'],
                 ],

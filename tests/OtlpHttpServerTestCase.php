@@ -35,6 +35,7 @@ abstract class OtlpHttpServerTestCase extends TestCase
         file_put_contents($this->requestsFile, '');
         $this->routerScript = $this->writeRouterScript($this->requestsFile, $this->responseDelayMs());
 
+        // Infection's file:// wrapper breaks descriptors that proc_open opens by path.
         $this->serverProcess = proc_open(
             [
                 PHP_BINARY,
@@ -42,9 +43,9 @@ abstract class OtlpHttpServerTestCase extends TestCase
                 $this->routerScript,
             ],
             [
-                0 => ['file', '/dev/null', 'r'],
-                1 => ['file', '/dev/null', 'w'],
-                2 => ['file', '/dev/null', 'w'],
+                0 => tmpfile(),
+                1 => tmpfile(),
+                2 => tmpfile(),
             ],
             $this->serverPipes
         );

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Development tooling only: mutation tests with Infection, run with `docker compose run --rm infection`. The package's code and requirements are unchanged.
+- Development tooling only: mutation tests with Infection. The package's code and requirements are unchanged.
 
 ## 0.7.2
 

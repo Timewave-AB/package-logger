@@ -1,11 +1,11 @@
 {
-    "description": "Infection, apart from the package's composer.json: its dependencies would otherwise be autoloaded in the tests",
-    "require": {
-        "infection/infection": "0.35.16"
-    },
-    "config": {
-        "allow-plugins": {
-            "infection/extension-installer": false
-        }
-    }
+	"config": {
+		"allow-plugins": {
+			"infection/extension-installer": false
+		}
+	},
+	"description": "Installs Infection separately from the package, so that Infection's dependencies aren't autoloaded in the tests",
+	"require": {
+		"infection/infection": "0.35.16"
+	}
 }
