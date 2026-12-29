@@ -31,6 +31,7 @@ class OtlpHttpServerPortCollisionTest extends OtlpHttpServerTestCase
 
     public function testRequestsReachTheTestsOwnServerWhenTheFirstPortIsTaken(): void
     {
+        $this->assertIsResource($this->otherListener);
         $sender = new OtlpSender($this->otlpHost());
         $sender->http('/v1/logs', []);
         $sender->flush();

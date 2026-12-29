@@ -65,7 +65,7 @@ abstract class OtlpHttpServerTestCase extends TestCase
             }
             proc_close($this->serverProcess);
         }
-        $this->fail('embedded php server exited on every port it was given');
+        $this->fail('embedded php server exited on every port, last with: ' . file_get_contents(stream_get_meta_data($log)['uri']));
     }
 
     protected function tearDown(): void
