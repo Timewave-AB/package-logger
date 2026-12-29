@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Development tooling only: mutation tests with Infection. The package's code and requirements are unchanged.
+- Development tooling only: the OTLP tests no longer fail when parallel test runs pick the same port. The package's code and requirements are unchanged.
 
 ## 0.7.2
 

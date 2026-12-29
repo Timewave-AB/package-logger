@@ -30,29 +30,42 @@ abstract class OtlpHttpServerTestCase extends TestCase
         parent::setUp();
         OtlpSender::resetForTesting();
         Span::resetForTesting();
-        $this->serverPort = $this->findFreePort();
         $this->requestsFile = tempnam(sys_get_temp_dir(), 'otlpreqs_');
         file_put_contents($this->requestsFile, '');
         $this->routerScript = $this->writeRouterScript($this->requestsFile, $this->responseDelayMs());
+        $this->startServer();
+    }
 
-        // Infection's file:// wrapper breaks descriptors that proc_open opens by path.
-        $this->serverProcess = proc_open(
-            [
-                PHP_BINARY,
-                '-S', $this->serverHost . ':' . $this->serverPort,
-                $this->routerScript,
-            ],
-            [
-                0 => tmpfile(),
-                1 => tmpfile(),
-                2 => tmpfile(),
-            ],
-            $this->serverPipes
-        );
-        if (!is_resource($this->serverProcess)) {
-            $this->fail('failed to start embedded php server');
+    private function startServer(): void
+    {
+        // Another test process can take the port before this server binds it, so a server that exits gets a new one.
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->serverPort = $this->findFreePort();
+            $log = tmpfile();
+
+            // Infection's file:// wrapper breaks descriptors that proc_open opens by path.
+            $this->serverProcess = proc_open(
+                [
+                    PHP_BINARY,
+                    '-S', $this->serverHost . ':' . $this->serverPort,
+                    $this->routerScript,
+                ],
+                [
+                    0 => tmpfile(),
+                    1 => tmpfile(),
+                    2 => $log,
+                ],
+                $this->serverPipes
+            );
+            if (!is_resource($this->serverProcess)) {
+                $this->fail('failed to start embedded php server');
+            }
+            if ($this->waitForServerReady($log)) {
+                return;
+            }
+            proc_close($this->serverProcess);
         }
-        $this->waitForServerReady();
+        $this->fail('embedded php server exited on every port it was given');
     }
 
     protected function tearDown(): void
@@ -134,7 +147,7 @@ abstract class OtlpHttpServerTestCase extends TestCase
         return $requests;
     }
 
-    private function findFreePort(): int
+    protected function findFreePort(): int
     {
         $sock = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
         if ($sock === false) {
@@ -172,21 +185,17 @@ PHP;
         return $tmp;
     }
 
-    private function waitForServerReady(): void
+    // Reads the server's own log, since a connection to the port doesn't show who listens on it.
+    private function waitForServerReady($log): bool
     {
+        $logPath = stream_get_meta_data($log)['uri'];
         $deadline = microtime(true) + 5.0;
         while (microtime(true) < $deadline) {
-            $errno = 0;
-            $errstr = '';
-            $f = @stream_socket_client(
-                "tcp://{$this->serverHost}:{$this->serverPort}",
-                $errno,
-                $errstr,
-                0.2
-            );
-            if ($f !== false) {
-                fclose($f);
-                return;
+            if (strpos((string) file_get_contents($logPath), ') started') !== false) {
+                return true;
+            }
+            if (!proc_get_status($this->serverProcess)['running']) {
+                return false;
             }
             usleep(20_000);
         }
