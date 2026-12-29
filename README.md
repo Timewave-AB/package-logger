@@ -196,6 +196,20 @@ docker compose run --rm phpunit-8.3
 docker compose run --rm phpunit-8.5
 ```
 
+Run the mutation tests. [Infection](https://infection.github.io/) changes `src/` one piece at a time and lists each change that no test catches. It runs on PHP 8.4, since some tests are skipped on older versions.
+
+```sh
+docker compose run --rm infection                                              # all of src/
+docker compose run --rm infection --git-diff-lines --git-diff-base=origin/main # only the lines your branch changes
+```
+
+In a linked git worktree, also mount the repository's git folder:
+
+```sh
+common="$(git rev-parse --path-format=absolute --git-common-dir)"
+docker compose run --rm -v "$common:$common" infection --git-diff-lines --git-diff-base=origin/main
+```
+
 Ad-hoc PHP invocations (e.g. trying a snippet, running a single test file):
 
 ```sh
