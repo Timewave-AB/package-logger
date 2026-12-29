@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Development tooling only: mutation tests with Infection. The package's code and requirements are unchanged.
+
 ## 0.7.2
 
 - The text format no longer writes a deprecation warning on PHP 8.6 when the context holds an object; the line reads as before, except that an array that references itself prints one level more. A unit enum is now logged by its name, where it threw `ValueError` on PHP 8.4 and later.

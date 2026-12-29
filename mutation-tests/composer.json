@@ -1,0 +1,11 @@
+{
+	"config": {
+		"allow-plugins": {
+			"infection/extension-installer": false
+		}
+	},
+	"description": "Installs Infection separately from the package, so that Infection's dependencies aren't autoloaded in the tests",
+	"require": {
+		"infection/infection": "0.35.16"
+	}
+}

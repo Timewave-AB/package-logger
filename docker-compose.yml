@@ -6,12 +6,22 @@
 #   docker compose run --rm phpunit-8.3     # PHP 8.3 compatibility check
 #   docker compose run --rm phpunit-8.5
 #   docker compose run --rm php -v          # ad-hoc PHP invocation
+#   docker compose run --rm infection       # mutation tests, see the README
 #
 # All image tags are pinned to exact patch versions for reproducibility — bump
 # them deliberately when you want to move to a newer toolchain.
 services:
   composer:
     image: composer:2.11.4
+    volumes:
+      - .:/app
+    working_dir: /app
+
+  infection:
+    build: mutation-tests
+    mem_limit: 2g
+    memswap_limit: 2g
+    pull_policy: build
     volumes:
       - .:/app
     working_dir: /app

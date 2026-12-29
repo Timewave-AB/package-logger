@@ -196,6 +196,20 @@ docker compose run --rm phpunit-8.3
 docker compose run --rm phpunit-8.5
 ```
 
+Run the mutation tests. [Infection](https://infection.github.io/) changes `src/` one piece at a time and lists the changes that it sees no test catch. A test that runs code in a separate PHP process doesn't count, so check for such a test before writing a new one.
+
+```sh
+docker compose run --rm infection                                              # all of src/
+docker compose run --rm infection --git-diff-lines --git-diff-base=origin/main # only the lines your branch changes
+```
+
+In a linked git worktree, also mount the repository's git folder:
+
+```sh
+common="$(git rev-parse --path-format=absolute --git-common-dir)"
+docker compose run --rm -v "$common:$common" infection --git-diff-lines --git-diff-base=origin/main
+```
+
 Ad-hoc PHP invocations (e.g. trying a snippet, running a single test file):
 
 ```sh
@@ -203,7 +217,7 @@ docker compose run --rm phpunit vendor/bin/phpunit --filter SpanOtlpTest
 docker compose run --rm php php -r 'echo PHP_VERSION;'
 ```
 
-All image tags are pinned to exact patch versions in `docker-compose.yml`; bump them deliberately rather than relying on rolling tags.
+All image tags are pinned to exact patch versions in `docker-compose.yml` and `mutation-tests/Dockerfile`; bump them deliberately rather than relying on rolling tags.
 
 `composer.json` also pins `config.platform.php = "7.4"` so dependency resolution always targets the lowest supported PHP. Without that pin, running `composer install` under PHP 8 (as the `composer` image does) would pull dev deps that drop PHP 7.4 support, such as `doctrine/instantiator` 2.x, which requires PHP 8.1 or later.
 
