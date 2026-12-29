@@ -196,7 +196,7 @@ docker compose run --rm phpunit-8.3
 docker compose run --rm phpunit-8.5
 ```
 
-Run the mutation tests. [Infection](https://infection.github.io/) changes `src/` one piece at a time and lists each change that no test catches. It runs on PHP 8.4, since some tests are skipped on older versions.
+Run the mutation tests. [Infection](https://infection.github.io/) changes `src/` one piece at a time and lists each change that no test catches. It only sees what runs inside the PHPUnit process: code that a test runs in a separate PHP process is listed as not covered. It runs on PHP 8.4, since some tests are skipped on older versions.
 
 ```sh
 docker compose run --rm infection                                              # all of src/
